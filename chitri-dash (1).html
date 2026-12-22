@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chitri Dash — Ostrich Run</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(#172b48,#0d1425);font-family:system-ui,Arial;color:#f5f7ff;display:grid;place-items:center;padding:14px}
+main{width:min(760px,100%)}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+h1{margin:0;font-size:clamp(25px,5vw,38px)}h1 span{color:#ffca5c}.sub{font-size:13px;color:#bac8df}
+.stats{display:flex;gap:8px}.stat{background:#243650;border:1px solid #49617e;border-radius:12px;padding:8px 12px;font-weight:750}
+.panel{background:#0a1220;padding:9px;border:1px solid #425777;border-radius:18px;box-shadow:0 18px 55px #0008}
+canvas{width:100%;height:auto;display:block;border-radius:11px;background:#86c9df;touch-action:none}
+.under{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 2px}
+button{border:0;border-radius:11px;padding:10px 15px;font-weight:800;background:#ffca5c;color:#30210a;cursor:pointer}
+.controls{display:flex;gap:8px}.controls button{background:#314c6b;color:white;min-width:54px;border:1px solid #5b7695}
+.note{font-size:13px;color:#bdcbe0;line-height:1.45}#status{font-weight:750;color:#ffda80;min-height:22px}
+@media(min-width:650px){.touch{display:none}}
+</style>
+</head>
+<body><main>
+<header><div><h1>CHITRI <span>DASH</span> 🪶</h1><div class="sub">A silly 2D endless ostrich runner</div></div><div class="stats"><div class="stat">Score: <b id="score">0</b></div><div class="stat">Best: <b id="best">0</b></div></div></header>
+<div class="panel"><canvas id="c" width="720" height="460" aria-label="Chitri the ostrich running and jumping over hurdles"></canvas>
+<div class="under"><div><div id="status">Press Space or tap JUMP to start!</div><div class="note">← → change lanes · Space / ↑ jump · Dodge the hurdles!</div></div><button id="restart">↻ Restart</button></div>
+</div>
+<div class="under touch"><div class="controls"><button data-act="left">◀</button><button data-act="jump">JUMP</button><button data-act="right">▶</button></div><div class="note">Made for Chitri fans ✨</div></div>
+</main>
+<script>
+(()=>{
+const canvas=document.getElementById('c'),g=canvas.getContext('2d'),W=720,H=460;
+const scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),status=document.getElementById('status');
+let best=0;try{best=+(localStorage.getItem('chitriDashBest')||0)}catch(e){}bestEl.textContent=best;
+let running=false,over=false,score=0,speed=250,spawn=0,last=0,roadOffset=0;
+let lane=1,playerY=354,jump=0,obstacles=[];
+const laneX=[250,360,470];
+function reset(){running=false;over=false;score=0;speed=250;spawn=.8;lane=1;jump=0;obstacles=[];scoreEl.textContent=0;status.textContent='Press Space or tap JUMP to start!';draw()}
+function start(){if(over)reset();running=true;status.textContent='Run, Chitri, run!';}
+function move(d){if(!running)start();lane=Math.max(0,Math.min(2,lane+d))}
+function doJump(){if(!running)start();if(jump<=0)jump=1}
+function rounded(x,y,w,h,r,color){g.fillStyle=color;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
+function drawOstrich(x,y,scale=1){
+g.save();g.translate(x,y);g.scale(scale,scale);
+ // legs
+g.strokeStyle='#e88b36';g.lineWidth=5;g.lineCap='round';g.beginPath();g.moveTo(-9,28);g.lineTo(-12,46);g.lineTo(-22,49);g.moveTo(8,28);g.lineTo(12,45);g.lineTo(22,48);g.stroke();
+ // fluffy body
+g.fillStyle='#403b3a';g.beginPath();g.ellipse(0,8,25,31,0,0,Math.PI*2);g.fill();
+g.fillStyle='#eee2ce';g.beginPath();g.ellipse(7,13,12,22,-.2,0,Math.PI*2);g.fill();
+ // neck and head
+g.strokeStyle='#e88b36';g.lineWidth=10;g.beginPath();g.moveTo(8,-3);g.quadraticCurveTo(16,-25,10,-43);g.stroke();
+g.fillStyle='#e88b36';g.beginPath();g.arc(10,-48,12,0,Math.PI*2);g.fill();
+g.fillStyle='#fff';g.beginPath();g.arc(14,-51,4.5,0,Math.PI*2);g.fill();g.fillStyle='#161616';g.beginPath();g.arc(15,-51,2,0,Math.PI*2);g.fill();
+g.fillStyle='#e5a13f';g.beginPath();g.moveTo(20,-47);g.lineTo(34,-43);g.lineTo(20,-39);g.closePath();g.fill();
+ // head feather tuft
+g.strokeStyle='#eee2ce';g.lineWidth=4;g.beginPath();g.moveTo(4,-58);g.lineTo(-2,-69);g.moveTo(10,-59);g.lineTo(10,-72);g.moveTo(15,-58);g.lineTo(22,-68);g.stroke();
+g.restore();
+}
+function draw(){
+g.clearRect(0,0,W,H);
+let sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#8ad4e8');sky.addColorStop(1,'#e5efce');g.fillStyle=sky;g.fillRect(0,0,W,H);
+ // far hills
+g.fillStyle='#7cae83';g.beginPath();g.moveTo(0,260);g.quadraticCurveTo(120,180,250,260);g.quadraticCurveTo(390,175,520,250);g.quadraticCurveTo(630,190,720,250);g.lineTo(720,460);g.lineTo(0,460);g.fill();
+ // road
+g.fillStyle='#565c68';g.beginPath();g.moveTo(170,180);g.lineTo(550,180);g.lineTo(680,460);g.lineTo(40,460);g.closePath();g.fill();
+g.strokeStyle='#f5e7a7';g.lineWidth=5;g.setLineDash([22,20]);g.lineDashOffset=-roadOffset;[310,410].forEach(x=>{g.beginPath();g.moveTo(x,190);g.lineTo(x+(x-360)*.55,460);g.stroke()});g.setLineDash([]);
+ // roadside shrubs
+for(let i=0;i<10;i++){let yy=((i*65+roadOffset*.7)%520);let y=yy-50;let spread=(y-180)*.42;g.fillStyle=i%2?'#427e58':'#558d5e';g.beginPath();g.arc(100-spread,y,13+spread*.1,0,7);g.fill();g.beginPath();g.arc(620+spread,y+12,15+spread*.1,0,7);g.fill()}
+ // obstacles
+obstacles.forEach(o=>{let x=laneX[o.lane],y=o.y; if(o.type==='cone'){g.fillStyle='#ff8c42';g.beginPath();g.moveTo(x,y);g.lineTo(x-17,y+34);g.lineTo(x+17,y+34);g.closePath();g.fill();g.fillStyle='white';g.fillRect(x-11,y+19,22,5)}else{rounded(x-27,y+9,54,22,5,'#b45b3b');g.fillStyle='#f0c18a';g.fillRect(x-22,y+14,44,5);g.fillStyle='#633a2c';g.fillRect(x-20,y+29,7,7);g.fillRect(x+13,y+29,7,7)}});
+ // player shadow and chitri
+let px=laneX[lane],py=playerY-(jump>0?Math.sin((1-jump)*Math.PI)*95:0);
+g.fillStyle='#26323b55';g.beginPath();g.ellipse(px,playerY+47,25,7,0,0,7);g.fill();drawOstrich(px,py,1.08);
+ // labels
+g.fillStyle='#17344a';g.font='bold 16px system-ui';g.fillText('CHITRI',px-28,py-88);
+if(!running){g.fillStyle='#08152299';g.fillRect(0,0,W,H);g.fillStyle='white';g.textAlign='center';g.font='bold 30px system-ui';g.fillText(over?'Run ended!':'CHITRI DASH',W/2,190);g.font='17px system-ui';g.fillText(over?'Press Restart to play again':'Press Space or JUMP to begin',W/2,222);g.textAlign='left'}
+}
+function update(dt){
+if(!running)return;
+roadOffset=(roadOffset+speed*dt)%1000;score+=dt*10;speed=Math.min(430,250+score*.22);scoreEl.textContent=Math.floor(score);
+jump=Math.max(0,jump-dt*2.1);
+spawn-=dt;if(spawn<=0){let l=Math.floor(Math.random()*3);obstacles.push({lane:l,y:145,type:Math.random()<.5?'cone':'bar',passed:false});spawn=Math.max(.62,1.12-score/650)+Math.random()*.28}
+obstacles.forEach(o=>{o.y+=speed*dt;if(!o.passed&&o.y>playerY+40){o.passed=true}
+let close=o.lane===lane&&o.y>playerY-28&&o.y<playerY+38;
+if(close&&jump<=0){running=false;over=true;status.textContent='Oops! Chitri bumped a hurdle. Try again!';}
+});
+obstacles=obstacles.filter(o=>o.y<510);
+if(Math.floor(score)>best){best=Math.floor(score);bestEl.textContent=best;try{localStorage.setItem('chitriDashBest',best)}catch(e){}}
+}
+function loop(t){let dt=Math.min((t-last)/1000||0,.04);last=t;update(dt);draw();requestAnimationFrame(loop)}
+document.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp',' ','a','d'].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key==='a')move(-1);if(e.key==='ArrowRight'||e.key==='d')move(1);if(e.key===' '||e.key==='ArrowUp')doJump()});
+document.querySelectorAll('[data-act]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();let a=b.dataset.act;if(a==='left')move(-1);if(a==='right')move(1);if(a==='jump')doJump()})});
+document.getElementById('restart').onclick=()=>{reset();start()};reset();requestAnimationFrame(loop);
+})();
+</script></body></html>
